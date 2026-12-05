@@ -27,18 +27,41 @@ export class ApiClientError extends Error {
   }
 }
 
-export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+export interface ApiRequestOptions extends RequestInit {
+  lang?: 'en' | 'ar' | string;
+}
+
+const detectActiveLang = (explicitLang?: string): string => {
+  if (explicitLang) {
+    return explicitLang.toLowerCase().startsWith('ar') ? 'ar' : 'en';
+  }
+  if (typeof document !== 'undefined') {
+    const htmlLang = document.documentElement.lang;
+    if (htmlLang) {
+      return htmlLang.toLowerCase().startsWith('ar') ? 'ar' : 'en';
+    }
+    if (document.documentElement.dir === 'rtl') {
+      return 'ar';
+    }
+  }
+  return 'en';
+};
+
+export async function apiRequest<T>(endpoint: string, options: ApiRequestOptions = {}): Promise<T> {
+  const { lang, headers: customHeaders, ...fetchOptions } = options;
   const token = localStorage.getItem(JWT_STORAGE_KEY);
-  const isFormData = options.body instanceof FormData;
+  const isFormData = fetchOptions.body instanceof FormData;
+  const resolvedLang = detectActiveLang(lang);
 
   const headers: Record<string, string> = {
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    'Accept-Language': resolvedLang,
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...((options.headers as Record<string, string>) || {})
+    ...((customHeaders as Record<string, string>) || {})
   };
 
   const response = await fetch(`${API_CONFIG.BASE_URL}${endpoint}`, {
-    ...options,
+    ...fetchOptions,
     headers
   });
 
