@@ -59,7 +59,8 @@ export const RequestsListScreen: React.FC<RequestsListScreenProps> = ({
   const [statusFilter, setStatusFilter] = useState<'ALL' | RequestStatus>('ALL');
 
   const roleScopedRequests = useMemo(() => {
-    if (currentUser.role === 'requester') {
+    const normalizedRole = (currentUser.role || '').toLowerCase().trim();
+    if (normalizedRole === 'requester') {
       return requests.filter((r) => r.requesterId === currentUser.id);
     }
     return requests;
@@ -86,10 +87,10 @@ export const RequestsListScreen: React.FC<RequestsListScreenProps> = ({
       const q = searchQuery.toLowerCase();
       list = list.filter(
         (r) =>
-          r.title.toLowerCase().includes(q) ||
-          r.titleAr.includes(q) ||
-          r.id.toLowerCase().includes(q) ||
-          r.requesterName.toLowerCase().includes(q)
+          (r.title || '').toLowerCase().includes(q) ||
+          (r.titleAr || '').includes(q) ||
+          (r.id || '').toLowerCase().includes(q) ||
+          (r.requesterName || '').toLowerCase().includes(q)
       );
     }
     return list;
@@ -256,12 +257,12 @@ export const RequestsListScreen: React.FC<RequestsListScreenProps> = ({
                   >
                     <td className="py-3.5 px-5">
                       <div className="font-semibold group-hover:text-[#E32236] transition-colors">
-                        {isRtl ? req.titleAr : req.title}
+                        {isRtl ? req.titleAr || req.title : req.title}
                       </div>
                       <div className={`text-xs mt-0.5 flex items-center gap-1.5 ${textMuted}`}>
                         <span className="font-mono-code font-medium text-[#E32236]">{req.id}</span>
                         <span aria-hidden="true">·</span>
-                        <span>{isRtl ? req.requesterNameAr : req.requesterName}</span>
+                        <span>{isRtl ? req.requesterNameAr || req.requesterName : req.requesterName}</span>
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-end font-mono-code tabular-nums font-medium whitespace-nowrap">
@@ -269,7 +270,7 @@ export const RequestsListScreen: React.FC<RequestsListScreenProps> = ({
                       <span className={`text-xs font-normal ${textMuted}`}>{t.units}</span>
                     </td>
                     <td className="py-3.5 px-4 text-end font-mono-code tabular-nums font-semibold whitespace-nowrap">
-                      ${req.estimatedBudget.toLocaleString()}
+                      ${(req.estimatedBudget || 0).toLocaleString()}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <StatusBadge status={req.status} lang={lang} />
