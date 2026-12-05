@@ -18,7 +18,7 @@ export const ProcuraApiService = {
   },
 
   // POST /auth/login
-  async login(email: string, password: string): Promise<LoginResponse> {
+  async login(email: string, password: string, lang?: 'en' | 'ar'): Promise<LoginResponse> {
     if (!API_CONFIG.USE_LIVE_API) {
       const matched =
         DEFAULT_PORTAL_PROFILES.find((u) => u.email.toLowerCase() === email.trim().toLowerCase()) ||
@@ -28,6 +28,7 @@ export const ProcuraApiService = {
 
     const raw = await apiRequest<any>('/auth/login', {
       method: 'POST',
+      lang,
       body: JSON.stringify({ email, password })
     });
 
@@ -35,29 +36,36 @@ export const ProcuraApiService = {
       localStorage.setItem(JWT_STORAGE_KEY, raw.token);
     }
 
-    const user: User | null = raw?.user || (raw?.token ? {
-      id: raw.id || `USR-${Date.now()}`,
-      name: raw.name || email.split('@')[0],
-      nameAr: raw.name || email.split('@')[0],
-      email: email.trim(),
-      role: (raw.role || 'requester') as any,
-      department: 'Operations',
-      departmentAr: 'العمليات'
-    } : null);
+    const user: User | null =
+      raw?.user ||
+      (raw?.token
+        ? {
+            id: raw.id || `USR-${Date.now()}`,
+            name: raw.name || email.split('@')[0],
+            nameAr: raw.name || email.split('@')[0],
+            email: email.trim(),
+            role: (raw.role || 'requester') as any,
+            department: 'Operations',
+            departmentAr: 'العمليات'
+          }
+        : null);
 
     return { user, token: raw?.token || '' };
   },
 
   // POST /auth/register
-  async register(payload: {
-    name: string;
-    nameAr?: string;
-    email: string;
-    password: string;
-    role: string;
-    department?: string;
-    departmentAr?: string;
-  }): Promise<LoginResponse> {
+  async register(
+    payload: {
+      name: string;
+      nameAr?: string;
+      email: string;
+      password: string;
+      role: string;
+      department?: string;
+      departmentAr?: string;
+    },
+    lang?: 'en' | 'ar'
+  ): Promise<LoginResponse> {
     if (!API_CONFIG.USE_LIVE_API) {
       const mockUser: User = {
         id: `USR-${Date.now()}`,
@@ -73,6 +81,7 @@ export const ProcuraApiService = {
 
     const raw = await apiRequest<any>('/auth/register', {
       method: 'POST',
+      lang,
       body: JSON.stringify({
         name: payload.name,
         email: payload.email,
@@ -85,18 +94,23 @@ export const ProcuraApiService = {
       localStorage.setItem(JWT_STORAGE_KEY, raw.token);
     }
 
-    const user: User | null = raw?.user || (raw?.token ? {
-      id: raw.id || `USR-${Date.now()}`,
-      name: raw.name || payload.name,
-      nameAr: raw.name || payload.name,
-      email: payload.email,
-      role: (raw.role || payload.role) as any,
-      department: payload.department || 'Operations',
-      departmentAr: payload.departmentAr || 'العمليات'
-    } : null);
+    const user: User | null =
+      raw?.user ||
+      (raw?.token
+        ? {
+            id: raw.id || `USR-${Date.now()}`,
+            name: raw.name || payload.name,
+            nameAr: raw.name || payload.name,
+            email: payload.email,
+            role: (raw.role || payload.role) as any,
+            department: payload.department || 'Operations',
+            departmentAr: payload.departmentAr || 'العمليات'
+          }
+        : null);
 
     return { user, token: raw?.token || '' };
   },
+
   // GET /auth/me (Hydrates current session when JWT exists in localStorage)
   async getCurrentSession(): Promise<User | null> {
     if (!API_CONFIG.USE_LIVE_API) return null;
