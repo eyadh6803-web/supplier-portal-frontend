@@ -168,18 +168,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const drawerSubtle = isDark ? 'bg-[#0C0F16] border-white/[0.1]' : bgSubtle;
 
   return (
-    <div
-      dir={isRtl ? 'rtl' : 'ltr'}
-      className={`min-h-screen relative overflow-hidden flex ${stageShellBg}`}
-    >
+    <div className={`min-h-screen relative overflow-hidden flex ${stageShellBg}`}>
       {/* Clean Obsidian Command Center Stage (#090B10) with restrained crimson focal depth */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         <div
           className="absolute inset-0"
           style={{
             background: isDark
-              ? 'radial-gradient(ellipse 56% 52% at 50% 56%, rgba(227, 34, 54, 0.08) 0%, rgba(9, 11, 16, 0.94) 52%, #090B10 85%)'
-              : 'radial-gradient(ellipse 60% 54% at 50% 56%, rgba(227, 34, 54, 0.05) 0%, rgba(226, 232, 240, 0.25) 45%, rgba(246, 247, 249, 0) 80%)'
+              ? 'radial-gradient(ellipse 56% 52% at 45% 56%, rgba(227, 34, 54, 0.08) 0%, rgba(9, 11, 16, 0.94) 52%, #090B10 85%)'
+              : 'radial-gradient(ellipse 60% 54% at 45% 56%, rgba(227, 34, 54, 0.05) 0%, rgba(226, 232, 240, 0.25) 45%, rgba(246, 247, 249, 0) 80%)'
           }}
         />
       </div>
@@ -192,7 +189,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       >
         {/* Clean 3-Zone Top Header */}
         <header className={`border-b ${divider}`}>
-          <div className="max-w-7xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+          <div className="max-w-7xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
             <ProcuraLogo theme={theme} size="md" />
             <div className="flex items-center gap-2 shrink-0">
               <button
@@ -243,25 +240,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
         </header>
 
-        {/* Balanced Top Intro + Interactive 3D Portal Cards */}
-        <main className="flex-1 flex flex-col justify-center py-5 lg:py-6">
+        {/* Balanced Headline + Interactive 3D Portal Cards */}
+        <main className="flex-1 flex flex-col justify-center py-6 lg:py-8">
           <div className="max-w-7xl w-full mx-auto px-6 lg:px-8 space-y-5">
-            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 border-b pb-4 border-white/[0.06]">
-              <div className="space-y-1.5 max-w-2xl">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#E32236]">
-                  {t.brandSubtitle}
-                </p>
-                <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-extrabold tracking-tight leading-[1.15]">
-                  {t.loginHeroTitle}
-                </h1>
-              </div>
-
-              <p className={`text-xs sm:text-sm leading-relaxed lg:max-w-md ${textMuted}`}>
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold tracking-wide text-[#E32236]">
+                {t.brandSubtitle}
+              </p>
+              <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-bold tracking-tight leading-[1.2] text-balance max-w-2xl">
+                {t.loginHeroTitle}
+              </h1>
+              <p className={`text-sm sm:text-[15px] leading-relaxed max-w-2xl ${textMuted}`}>
                 {t.loginHeroSub}
               </p>
             </div>
 
-            <div className="relative pt-1">
+            <div className="relative">
               <LoginRoleCardsScene
                 theme={theme}
                 lang={lang}
@@ -278,7 +272,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
         {/* Quiet Footer */}
         <footer className={`border-t ${divider}`}>
-          <div className="max-w-7xl mx-auto px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="max-w-7xl mx-auto px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <span className={textMuted}>© 2026 PROCURA Enterprise Sourcing</span>
             <span className={textMuted}>
               {isRtl ? 'اختر بوابة الوصول للمتابعة' : 'Select a portal pass to sign in'}
