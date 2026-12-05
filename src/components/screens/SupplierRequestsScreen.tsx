@@ -34,16 +34,20 @@ export const SupplierRequestsScreen: React.FC<SupplierRequestsScreenProps> = ({
   const isRtl = lang === 'ar';
   const { isDark, bgSurface, bgSubtle, textMuted, divider } = getThemeClasses(theme);
 
-  const supplierId = currentUser.supplierId || 'SUP-01';
-  const invitedReqs = requests.filter((r) => r.invitedSupplierIds?.includes(supplierId));
+  const supplierId = currentUser.id || currentUser.supplierId || 'SUP-01';
+  const invitedReqs = requests.filter(
+    (r) =>
+      r.invitedSupplierIds?.includes(supplierId) ||
+      (currentUser.supplierId && r.invitedSupplierIds?.includes(currentUser.supplierId))
+  );
 
   return (
     <div className="space-y-6">
       <div className={`pb-5 border-b ${divider}`}>
         <div className="text-xs font-semibold text-[#E32236] mb-1">
           {isRtl
-            ? currentUser.companyNameAr || 'شركة تك سبلاي المحدودة'
-            : currentUser.companyName || 'TechSupply Ltd.'}
+            ? currentUser.companyNameAr || currentUser.nameAr || currentUser.name
+            : currentUser.companyName || currentUser.name}
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{t.supplierPortalTitle}</h1>
         <p className={`text-sm mt-1 ${textMuted}`}>{t.supplierPortalSub}</p>
@@ -74,7 +78,9 @@ export const SupplierRequestsScreen: React.FC<SupplierRequestsScreenProps> = ({
               >
                 {invitedReqs.map((req) => {
                   const hasSubmitted = offers.some(
-                    (o) => o.requestId === req.id && o.supplierId === supplierId
+                    (o) =>
+                      o.requestId === req.id &&
+                      (o.supplierId === supplierId || o.supplierId === currentUser.id)
                   );
                   return (
                     <tr
@@ -86,7 +92,7 @@ export const SupplierRequestsScreen: React.FC<SupplierRequestsScreenProps> = ({
                       className="cursor-pointer transition hover:bg-[#E32236]/[0.04]"
                     >
                       <td className="py-4 px-5">
-                        <div className="font-semibold">{isRtl ? req.titleAr : req.title}</div>
+                        <div className="font-semibold">{isRtl ? req.titleAr || req.title : req.title}</div>
                         <div className="font-mono-code text-xs font-semibold text-[#E32236] mt-0.5">
                           {req.id}
                         </div>
