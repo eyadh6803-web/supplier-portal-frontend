@@ -3,11 +3,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  CheckCircle2,
   Eye,
   EyeOff,
   Globe,
   Moon,
   RefreshCw,
+  ShieldCheck,
   Sun,
   UserPlus,
   X
@@ -168,30 +170,33 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const drawerSubtle = isDark ? 'bg-[#0C0F16] border-white/[0.1]' : bgSubtle;
 
   return (
-    <div className={`min-h-screen relative overflow-hidden flex ${stageShellBg}`}>
-      {/* Clean Obsidian Command Center Stage (#090B10) with restrained crimson focal depth */}
+    <div
+      dir={isRtl ? 'rtl' : 'ltr'}
+      className={`min-h-screen relative overflow-hidden flex ${stageShellBg}`}
+    >
+      {/* Subtle Ambient Lighting */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         <div
           className="absolute inset-0"
           style={{
             background: isDark
-              ? 'radial-gradient(ellipse 56% 52% at 45% 56%, rgba(227, 34, 54, 0.08) 0%, rgba(9, 11, 16, 0.94) 52%, #090B10 85%)'
-              : 'radial-gradient(ellipse 60% 54% at 45% 56%, rgba(227, 34, 54, 0.05) 0%, rgba(226, 232, 240, 0.25) 45%, rgba(246, 247, 249, 0) 80%)'
+              ? 'radial-gradient(ellipse 52% 58% at 68% 52%, rgba(227, 34, 54, 0.09) 0%, rgba(9, 11, 16, 0.96) 58%, #090B10 88%)'
+              : 'radial-gradient(ellipse 56% 58% at 68% 52%, rgba(227, 34, 54, 0.06) 0%, rgba(226, 232, 240, 0.3) 50%, rgba(246, 247, 249, 0) 85%)'
           }}
         />
       </div>
 
-      {/* Main 3D Access Cards Stage */}
+      {/* Main Content Wrapper */}
       <div
         className={`relative z-10 flex-1 flex flex-col justify-between transition-all duration-500 ease-out ${
           isDrawerOpen ? (isRtl ? 'lg:pl-[440px]' : 'lg:pr-[440px]') : ''
         }`}
       >
-        {/* Clean 3-Zone Top Header */}
-        <header className={`border-b ${divider}`}>
-          <div className="max-w-7xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        {/* Top Navbar */}
+        <header className={`border-b ${divider} backdrop-blur-md bg-opacity-80`}>
+          <div className="max-w-7xl mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-6">
             <ProcuraLogo theme={theme} size="md" />
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={onToggleLang}
@@ -230,7 +235,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       setIsRegisterMode(false);
                       handleSelectPortal('requester');
                     }}
-                    className="px-4 py-1.5 rounded-lg bg-[#E32236] hover:bg-[#C81B2D] text-white text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-4 py-1.5 rounded-lg bg-[#E32236] hover:bg-[#C81B2D] text-white text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer shadow-sm shadow-[#E32236]/25"
                   >
                     {t.signIn}
                   </button>
@@ -240,42 +245,69 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
         </header>
 
-        {/* Balanced Headline + Interactive 3D Portal Cards */}
-        <main className="flex-1 flex flex-col justify-center py-6 lg:py-8">
-          <div className="max-w-7xl w-full mx-auto px-6 lg:px-8 space-y-5">
-            <div className="space-y-2.5">
-              <p className="text-xs font-semibold tracking-wide text-[#E32236]">
-                {t.brandSubtitle}
-              </p>
-              <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-bold tracking-tight leading-[1.2] text-balance max-w-2xl">
-                {t.loginHeroTitle}
-              </h1>
-              <p className={`text-sm sm:text-[15px] leading-relaxed max-w-2xl ${textMuted}`}>
-                {t.loginHeroSub}
-              </p>
-            </div>
+        {/* Split-Screen Hero: Left Editorial Column + Right 3D Portal Stage */}
+        <main className="flex-1 flex items-center py-8 lg:py-10">
+          <div className="max-w-7xl w-full mx-auto px-6 lg:px-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              {/* Left Column: Clean Hierarchy & Value Proposition */}
+              <div className="lg:col-span-5 space-y-6">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#E32236]/30 bg-[#E32236]/10 text-[#E32236] text-xs font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>{t.brandSubtitle}</span>
+                </div>
 
-            <div className="relative">
-              <LoginRoleCardsScene
-                theme={theme}
-                lang={lang}
-                portals={PORTALS}
-                selectedRole={selectedRole}
-                onSelectRole={handleSelectPortal}
-                liveEmail={email}
-                livePassword={password}
-                showPwd={showPwd}
-              />
+                <div className="space-y-4">
+                  <h1 className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold tracking-tight leading-[1.15]">
+                    {t.loginHeroTitle}
+                  </h1>
+                  <p className={`text-sm sm:text-base leading-relaxed ${textMuted}`}>
+                    {t.loginHeroSub}
+                  </p>
+                </div>
+
+                <div className={`pt-4 border-t ${divider} space-y-2.5 text-xs sm:text-sm ${textMuted}`}>
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#E32236] shrink-0" />
+                    <span>
+                      {isRtl
+                        ? 'بوابات مخصصة حسب الصلاحيات (طالب، مشتريات، إدارة، مورد)'
+                        : 'Role-isolated portals for requesters, buyers, executives & vendors'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#E32236] shrink-0" />
+                    <span>
+                      {isRtl
+                        ? 'استخراج بيانات العروض بالذكاء الاصطناعي وسجل تدقيق كامل'
+                        : 'AI quotation extraction with end-to-end compliance audit trail'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Interactive 3D Portal Cards */}
+              <div className="lg:col-span-7 relative">
+                <LoginRoleCardsScene
+                  theme={theme}
+                  lang={lang}
+                  portals={PORTALS}
+                  selectedRole={selectedRole}
+                  onSelectRole={handleSelectPortal}
+                  liveEmail={email}
+                  livePassword={password}
+                  showPwd={showPwd}
+                />
+              </div>
             </div>
           </div>
         </main>
 
-        {/* Quiet Footer */}
+        {/* Clean Footer */}
         <footer className={`border-t ${divider}`}>
-          <div className="max-w-7xl mx-auto px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="max-w-7xl mx-auto px-6 lg:px-10 py-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <span className={textMuted}>© 2026 PROCURA Enterprise Sourcing</span>
             <span className={textMuted}>
-              {isRtl ? 'اختر بوابة الوصول للمتابعة' : 'Select a portal pass to sign in'}
+              {isRtl ? 'اضغط على أي بطاقة بوابة لتسجيل الدخول' : 'Click any 3D portal pass to sign in'}
             </span>
           </div>
         </footer>
