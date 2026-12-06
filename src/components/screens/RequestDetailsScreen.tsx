@@ -186,6 +186,9 @@ export const RequestDetailsScreen: React.FC<RequestDetailsScreenProps> = ({
   const inspectedStatus = stages[selectedStageIdx] || request.status;
   const inspectedMeta = STAGE_META[inspectedStatus];
 
+  const canSendForApproval =
+    ['Submitted', 'OffersReceived', 'Compared'].includes(request.status) && reqOffers.length > 0;
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -264,26 +267,25 @@ export const RequestDetailsScreen: React.FC<RequestDetailsScreenProps> = ({
                   <span>{t.openComparison}</span>
                 </button>
               )}
-              {(request.status === 'OffersReceived' || request.status === 'Compared') &&
-                reqOffers.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      handleStatusChange(
-                        'PendingApproval',
-                        'Sent for Approval',
-                        'إرسال للاعتماد',
-                        `Status changed from ${request.status} -> Pending Approval`,
-                        'تم إرسال الطلب إلى المدير للاعتماد'
-                      )
-                    }
-                    className="px-4 py-2 rounded-lg bg-[#E32236] hover:bg-[#C81B2D] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{t.sendForApproval}</span>
-                  </button>
-                )}
+              {canSendForApproval && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    handleStatusChange(
+                      'PendingApproval',
+                      'Sent for Approval',
+                      'إرسال للاعتماد',
+                      `Status changed from ${request.status} -> Pending Approval`,
+                      'تم إرسال الطلب إلى المدير للاعتماد'
+                    )
+                  }
+                  className="px-4 py-2 rounded-lg bg-[#E32236] hover:bg-[#C81B2D] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{t.sendForApproval}</span>
+                </button>
+              )}
             </>
           )}
 
