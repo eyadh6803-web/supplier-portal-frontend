@@ -17,19 +17,22 @@ export const ProcuraApiService = {
     return API_CONFIG.USE_LIVE_API;
   },
 
-  // POST /auth/login
-  async login(email: string, password: string, lang?: 'en' | 'ar'): Promise<LoginResponse> {
+  // POST /auth/login (username only, no password)
+  async login(username: string, lang?: 'en' | 'ar'): Promise<LoginResponse> {
+    const cleanUsername = username.trim().toLowerCase();
+
     if (!API_CONFIG.USE_LIVE_API) {
       const matched =
-        DEFAULT_PORTAL_PROFILES.find((u) => u.email.toLowerCase() === email.trim().toLowerCase()) ||
-        null;
+        DEFAULT_PORTAL_PROFILES.find(
+          (u) => u.email.toLowerCase() === `${cleanUsername}@procura.local`
+        ) || null;
       return { user: matched, token: 'local-session-token' };
     }
 
     const raw = await apiRequest<any>('/auth/login', {
       method: 'POST',
       lang,
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ username: cleanUsername })
     });
 
     if (raw?.token) {
@@ -41,9 +44,9 @@ export const ProcuraApiService = {
       (raw?.token
         ? {
             id: raw.id || `USR-${Date.now()}`,
-            name: raw.name || email.split('@')[0],
-            nameAr: raw.name || email.split('@')[0],
-            email: email.trim(),
+            name: raw.name || cleanUsername,
+            nameAr: raw.name || cleanUsername,
+            email: raw.email || `${cleanUsername}@procura.local`,
             role: (raw.role || 'requester') as any,
             department: 'Operations',
             departmentAr: 'العمليات'
@@ -53,25 +56,26 @@ export const ProcuraApiService = {
     return { user, token: raw?.token || '' };
   },
 
-  // POST /auth/register
+  // POST /auth/register (unique username, no password)
   async register(
     payload: {
       name: string;
       nameAr?: string;
-      email: string;
-      password: string;
+      username: string;
       role: string;
       department?: string;
       departmentAr?: string;
     },
     lang?: 'en' | 'ar'
   ): Promise<LoginResponse> {
+    const cleanUsername = payload.username.trim().toLowerCase();
+
     if (!API_CONFIG.USE_LIVE_API) {
       const mockUser: User = {
         id: `USR-${Date.now()}`,
         name: payload.name,
         nameAr: payload.nameAr || payload.name,
-        email: payload.email,
+        email: `${cleanUsername}@procura.local`,
         role: payload.role as any,
         department: payload.department || 'Operations',
         departmentAr: payload.departmentAr || 'العمليات'
@@ -84,8 +88,7 @@ export const ProcuraApiService = {
       lang,
       body: JSON.stringify({
         name: payload.name,
-        email: payload.email,
-        password: payload.password,
+        username: cleanUsername,
         role: payload.role
       })
     });
@@ -101,7 +104,7 @@ export const ProcuraApiService = {
             id: raw.id || `USR-${Date.now()}`,
             name: raw.name || payload.name,
             nameAr: raw.name || payload.name,
-            email: payload.email,
+            email: raw.email || `${cleanUsername}@procura.local`,
             role: (raw.role || payload.role) as any,
             department: payload.department || 'Operations',
             departmentAr: payload.departmentAr || 'العمليات'
@@ -170,59 +173,4 @@ export const ProcuraApiService = {
   // POST /requests/:id/invite
   async inviteSuppliers(requestId: string, supplierIds: string[]): Promise<PurchaseRequest | null> {
     if (!API_CONFIG.USE_LIVE_API) return null;
-    return apiRequest<PurchaseRequest>(`/requests/${requestId}/invite`, {
-      method: 'POST',
-      body: JSON.stringify({ supplierIds })
-    });
-  },
-
-  // GET /quotations (optionally filtered by requestId)
-  async fetchQuotations(requestId?: string): Promise<SupplierOffer[] | null> {
-    if (!API_CONFIG.USE_LIVE_API) return null;
-    const query = requestId ? `?requestId=${encodeURIComponent(requestId)}` : '';
-    return apiRequest<SupplierOffer[]>(`/quotations${query}`);
-  },
-
-  // POST /quotations/upload (Multipart FormData for real PDF upload & AI extraction)
-  async uploadQuotationPdf(
-    requestId: string,
-    supplierId: string,
-    file: File
-  ): Promise<SupplierOffer | null> {
-    if (!API_CONFIG.USE_LIVE_API) return null;
-    const formData = new FormData();
-    formData.append('requestId', requestId);
-    formData.append('supplierId', supplierId);
-    formData.append('file', file);
-    return apiRequest<SupplierOffer>('/quotations/upload', {
-      method: 'POST',
-      body: formData
-    });
-  },
-
-  // POST /quotations/:id/retry-extraction
-  async retryAiExtraction(offerId: string): Promise<SupplierOffer | null> {
-    if (!API_CONFIG.USE_LIVE_API) return null;
-    return apiRequest<SupplierOffer>(`/quotations/${offerId}/retry-extraction`, {
-      method: 'POST'
-    });
-  },
-
-  // PUT /quotations/:id/verify (Save & Approve AI Extraction)
-  async verifyAiExtraction(
-    offerId: string,
-    verifiedFields: VerifyOfferPayload
-  ): Promise<SupplierOffer | null> {
-    if (!API_CONFIG.USE_LIVE_API) return null;
-    return apiRequest<SupplierOffer>(`/quotations/${offerId}/verify`, {
-      method: 'PUT',
-      body: JSON.stringify(verifiedFields)
-    });
-  },
-
-  // GET /audit-logs
-  async fetchAuditLogs(): Promise<AuditLogEntry[] | null> {
-    if (!API_CONFIG.USE_LIVE_API) return null;
-    return apiRequest<AuditLogEntry[]>('/audit-logs');
-  }
-};
+    return apiRequest
