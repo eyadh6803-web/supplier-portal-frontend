@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
-import { RefreshCw, Send, ShieldCheck } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Bot, RefreshCw, Send, ShieldCheck, User as UserIcon } from 'lucide-react';
 import { TRANSLATIONS } from '../../i18n/translations';
-import { ProcuraApiService } from '../../services/procuraApi';
+import {
+  ProcuraApiService,
+  RequestChatDraft,
+  RequestChatMessage
+} from '../../services/procuraApi';
 import {
   Language,
   PurchaseRequest,
@@ -27,6 +31,14 @@ interface CreateRequestScreenProps {
   onNavigate: (screen: ScreenId) => void;
 }
 
+const CRITICAL_KEYS: Array<keyof RequestChatDraft> = [
+  'title',
+  'technicalSpecifications',
+  'quantity',
+  'estimatedBudgetUsd',
+  'targetDeliveryDate'
+];
+
 export const CreateRequestScreen: React.FC<CreateRequestScreenProps> = ({
   theme,
   lang,
@@ -40,59 +52,128 @@ export const CreateRequestScreen: React.FC<CreateRequestScreenProps> = ({
   const isRtl = lang === 'ar';
   const { isDark, bgSurface, bgSubtle, textMuted, divider } = getThemeClasses(theme);
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [budget, setBudget] = useState('');
-  const [reason, setReason] = useState('');
-  const [deliveryDate, setDeliveryDate] = useState('');
+  const [messages, setMessages] = useState<RequestChatMessage[]>(() => [
+    {
+      role: 'assistant',
+      content: isRtl
+        ? 'أنا موظف AI مساعد في PROCURA. اكتب لي تفاصيل الطلب اللي محتاجه، وهسألك عن أي بيانات ناقصة قبل الإرسال.'
+        : 'I am an AI assistant employee at PROCURA. Tell me what you need to purchase, and I will ask for any missing details before submitting.'
+    }
+  ]);
+  const [input, setInput] = useState('');
+  const [thinking, setThinking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [errors, setErrors] = useState<{
-    title?: string;
-    quantity?: string;
-    budget?: string;
-    reason?: string;
-  }>({});
+  const [readyToSubmit, setReadyToSubmit] = useState(false);
+  const [missingFields, setMissingFields] = useState<string[]>(CRITICAL_KEYS);
+  const [draft, setDraft] = useState<RequestChatDraft>({});
 
-  const validateForm = () => {
-    const errs: typeof errors = {};
-    if (!title.trim()) errs.title = t.requiredField;
-    if (!quantity || Number(quantity) <= 0) errs.quantity = t.mustBePositive;
-    if (!budget || Number(budget) <= 0) errs.budget = t.mustBePositive;
-    if (!reason.trim()) errs.reason = t.requiredField;
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
+  const missingCritical = useMemo(() => {
+    const list: string[] = [];
+    if (!draft.title?.trim()) list.push(isRtl ? 'عنوان الطلب' : 'Request Title');
+    if (!draft.technicalSpecifications?.trim()) {
+      list.push(isRtl ? 'المواصفات الفنية' : 'Technical Specifications');
+    }
+    if (!draft.quantity || Number(draft.quantity) <= 0) {
+      list.push(isRtl ? 'الكمية' : 'Quantity');
+    }
+    if (!draft.estimatedBudgetUsd || Number(draft.estimatedBudgetUsd) <= 0) {
+      list.push(isRtl ? 'الميزانية التقديرية (USD)' : 'Estimated Budget (USD)');
+    }
+    if (!draft.targetDeliveryDate?.trim()) {
+      list.push(isRtl ? 'تاريخ التسليم المطلوب' : 'Target Delivery Date');
+    }
+    return list;
+  }, [draft, isRtl]);
+
+  const canSubmit = readyToSubmit && missingCritical.length === 0;
+
+  const handleSendMessage = async () => {
+    const trimmed = input.trim();
+    if (!trimmed || thinking) return;
+
+    const nextMessages: RequestChatMessage[] = [
+      ...messages,
+      { role: 'user', content: trimmed }
+    ];
+    setMessages(nextMessages);
+    setInput('');
+    setThinking(true);
+
+    try {
+      const res = await ProcuraApiService.parseRequestChat(nextMessages, lang);
+      const mergedDraft: RequestChatDraft = {
+        ...draft,
+        ...(res.draft || {})
+      };
+      setDraft(mergedDraft);
+      setReadyToSubmit(Boolean(res.ready_to_submit));
+      setMissingFields(Array.isArray(res.missing_fields) ? res.missing_fields : []);
+
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: res.reply }
+      ]);
+    } catch (err) {
+      const fallbackMsg =
+        err instanceof Error
+          ? err.message
+          : isRtl
+          ? 'حصل خطأ أثناء تحليل الرسالة.'
+          : 'Failed to analyze chat message.';
+      setMessages((prev) => [...prev, { role: 'assistant', content: fallbackMsg }]);
+      onToast(fallbackMsg, 'error');
+    } finally {
+      setThinking(false);
+    }
   };
 
   const handleCreate = async (targetStatus: 'Draft' | 'Submitted') => {
-    if (!validateForm() || submitting) return;
-    setSubmitting(true);
+    if (submitting) return;
+    if (targetStatus === 'Submitted' && !canSubmit) {
+      onToast(
+        isRtl
+          ? `أكمل البيانات الناقصة الأول: ${missingCritical.join('، ')}`
+          : `Please complete missing required details: ${missingCritical.join(', ')}`,
+        'error'
+      );
+      return;
+    }
 
+    setSubmitting(true);
     try {
+      const title = (draft.title || '').trim() || (isRtl ? 'طلب شراء' : 'Purchase Request');
+      const description =
+        (draft.technicalSpecifications || '').trim() ||
+        (isRtl ? 'مواصفات شراء مؤسسية قياسية.' : 'Standard enterprise procurement specification.');
+      const quantity = Number(draft.quantity || 1);
+      const estimatedBudget = Number(draft.estimatedBudgetUsd || 0);
+      const reason = (draft.businessJustification || '').trim();
+      const deliveryDate = (draft.targetDeliveryDate || '').trim() || '30/12/2026';
+
       const apiCreated = await ProcuraApiService.createRequest({
-        title: title.trim(),
-        titleAr: title.trim(),
-        description: description.trim() || 'Standard enterprise procurement specification.',
-        descriptionAr: description.trim() || 'مواصفات شراء مؤسسية قياسية.',
-        quantity: Number(quantity),
-        estimatedBudget: Number(budget),
-        reason: reason.trim(),
-        reasonAr: reason.trim(),
-        deliveryDate: deliveryDate || '2026-12-30',
+        title,
+        titleAr: title,
+        description,
+        descriptionAr: description,
+        quantity,
+        estimatedBudget,
+        reason,
+        reasonAr: reason,
+        deliveryDate,
         status: targetStatus
       });
 
       const newReq: PurchaseRequest = apiCreated || {
         id: `PR-${Math.floor(1051 + Math.random() * 899)}`,
-        title: title.trim(),
-        titleAr: title.trim(),
-        description: description.trim() || 'Standard enterprise procurement specification.',
-        descriptionAr: description.trim() || 'مواصفات شراء مؤسسية قياسية.',
-        quantity: Number(quantity),
-        estimatedBudget: Number(budget),
-        reason: reason.trim(),
-        reasonAr: reason.trim(),
-        deliveryDate: deliveryDate || '2026-12-30',
+        title,
+        titleAr: title,
+        description,
+        descriptionAr: description,
+        quantity,
+        estimatedBudget,
+        reason,
+        reasonAr: reason,
+        deliveryDate,
         requesterId: currentUser.id,
         requesterName: currentUser.name,
         requesterNameAr: currentUser.nameAr,
@@ -146,114 +227,114 @@ export const CreateRequestScreen: React.FC<CreateRequestScreenProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className={`lg:col-span-8 p-6 lg:p-7 rounded-xl border space-y-5 ${bgSurface}`}>
-          <div>
-            <label className="block text-xs font-semibold mb-1.5">
-              {t.fieldTitle} <span className="text-[#E32236]">*</span>
-            </label>
+        {/* AI Chat Requester */}
+        <div className={`lg:col-span-8 rounded-xl border overflow-hidden flex flex-col ${bgSurface}`}>
+          <div className="p-4 sm:p-5 space-y-3 max-h-[420px] overflow-y-auto">
+            {messages.map((msg, idx) => (
+              <div
+                key={idx}
+                className={`flex items-start gap-2.5 ${
+                  msg.role === 'user' ? 'justify-end' : 'justify-start'
+                }`}
+              >
+                {msg.role === 'assistant' && (
+                  <div className="w-7 h-7 rounded-lg bg-[#E32236]/15 text-[#E32236] flex items-center justify-center shrink-0 mt-0.5">
+                    <Bot className="w-4 h-4" />
+                  </div>
+                )}
+                <div
+                  className={`max-w-[82%] px-3.5 py-2.5 rounded-xl text-sm whitespace-pre-line ${
+                    msg.role === 'user'
+                      ? 'bg-[#E32236] text-white'
+                      : `${bgSubtle} border ${divider}`
+                  }`}
+                >
+                  {msg.content}
+                </div>
+                {msg.role === 'user' && (
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${bgSubtle}`}>
+                    <UserIcon className="w-4 h-4" />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className={`p-4 border-t ${divider} flex items-center gap-2`}>
             <input
               type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={t.fieldTitlePlaceholder}
-              className={`w-full px-3.5 py-2.5 rounded-lg border text-sm outline-none focus:border-[#E32236] ${bgSubtle}`}
+              value={input}
+              disabled={thinking}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSendMessage();
+              }}
+              placeholder={
+                isRtl
+                  ? 'اكتب تفاصيل الطلب هنا...'
+                  : 'Type your request requirements here...'
+              }
+              className={`flex-1 px-3.5 py-2.5 rounded-lg border text-sm outline-none focus:border-[#E32236] ${bgSubtle}`}
             />
-            {errors.title && <p className="text-xs text-[#E32236] mt-1">{errors.title}</p>}
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold mb-1.5">{t.fieldDesc}</label>
-            <textarea
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={t.fieldDescPlaceholder}
-              className={`w-full px-3.5 py-2.5 rounded-lg border text-sm outline-none focus:border-[#E32236] ${bgSubtle}`}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold mb-1.5">
-                {t.fieldQty} <span className="text-[#E32236]">*</span>
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                placeholder="10"
-                className={`w-full px-3.5 py-2.5 rounded-lg border text-sm font-mono-code tabular-nums outline-none focus:border-[#E32236] ${bgSubtle}`}
-              />
-              {errors.quantity && <p className="text-xs text-[#E32236] mt-1">{errors.quantity}</p>}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1.5">
-                {t.fieldBudget} <span className="text-[#E32236]">*</span>
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-                placeholder="15000"
-                className={`w-full px-3.5 py-2.5 rounded-lg border text-sm font-mono-code tabular-nums outline-none focus:border-[#E32236] ${bgSubtle}`}
-              />
-              {errors.budget && <p className="text-xs text-[#E32236] mt-1">{errors.budget}</p>}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1.5">{t.fieldDeliveryDate}</label>
-              <input
-                type="date"
-                value={deliveryDate}
-                onChange={(e) => setDeliveryDate(e.target.value)}
-                className={`w-full px-3.5 py-2.5 rounded-lg border text-sm font-mono-code tabular-nums outline-none focus:border-[#E32236] ${bgSubtle}`}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold mb-1.5">
-              {t.fieldReason} <span className="text-[#E32236]">*</span>
-            </label>
-            <input
-              type="text"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder={t.fieldReasonPlaceholder}
-              className={`w-full px-3.5 py-2.5 rounded-lg border text-sm outline-none focus:border-[#E32236] ${bgSubtle}`}
-            />
-            {errors.reason && <p className="text-xs text-[#E32236] mt-1">{errors.reason}</p>}
-          </div>
-
-          <div className={`pt-4 border-t ${divider} flex flex-wrap items-center justify-end gap-3`}>
             <button
               type="button"
-              disabled={submitting}
-              onClick={() => handleCreate('Draft')}
-              className={`px-4 py-2 rounded-lg border text-xs font-semibold transition disabled:opacity-60 cursor-pointer ${bgSubtle} hover:border-[#E32236]/50`}
+              disabled={thinking || !input.trim()}
+              onClick={handleSendMessage}
+              className="px-4 py-2.5 rounded-lg bg-[#E32236] hover:bg-[#C81B2D] text-white text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
             >
-              {t.saveDraft}
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => handleCreate('Submitted')}
-              className="px-5 py-2 rounded-lg bg-[#E32236] hover:bg-[#C81B2D] text-white text-xs font-semibold transition flex items-center gap-2 disabled:opacity-60 cursor-pointer"
-            >
-              {submitting ? (
+              {thinking ? (
                 <RefreshCw className="w-4 h-4 animate-spin" />
               ) : (
                 <Send className="w-3.5 h-3.5" />
               )}
-              <span>{t.submitRequest}</span>
+              <span>{isRtl ? 'إرسال' : 'Send'}</span>
             </button>
+          </div>
+
+          <div className={`px-4 py-3.5 border-t ${divider} flex flex-wrap items-center justify-between gap-3`}>
+            <div className="text-xs">
+              {missingCritical.length > 0 ? (
+                <span className="text-[#E32236] font-medium">
+                  {isRtl
+                    ? `ناقص: ${missingCritical.join('، ')}`
+                    : `Missing: ${missingCritical.join(', ')}`}
+                </span>
+              ) : (
+                <span className="text-emerald-500 font-medium">
+                  {isRtl
+                    ? 'كل البيانات الأساسية مكتملة وجاهز للإرسال'
+                    : 'All required details complete — ready to submit'}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => handleCreate('Draft')}
+                className={`px-4 py-2 rounded-lg border text-xs font-semibold transition disabled:opacity-60 cursor-pointer ${bgSubtle} hover:border-[#E32236]/50`}
+              >
+                {t.saveDraft}
+              </button>
+              <button
+                type="button"
+                disabled={submitting || !canSubmit}
+                onClick={() => handleCreate('Submitted')}
+                className="px-5 py-2 rounded-lg bg-[#E32236] hover:bg-[#C81B2D] text-white text-xs font-semibold transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                {submitting ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+                <span>{t.submitRequest}</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Clean Single-Elevation Summary */}
+        {/* Live Formatted Request Preview */}
         <div className={`lg:col-span-4 rounded-xl border overflow-hidden ${bgSurface}`}>
           <div className={`px-6 py-4 border-b ${divider}`}>
             <h2 className="text-sm font-bold">
@@ -264,20 +345,48 @@ export const CreateRequestScreen: React.FC<CreateRequestScreenProps> = ({
           <div className={`divide-y ${isDark ? 'divide-white/[0.06]' : 'divide-slate-900/[0.06]'}`}>
             <div className="p-5">
               <div className={`text-xs font-medium ${textMuted}`}>{t.reqTitle}</div>
-              <div className="font-semibold text-sm mt-1">{title || '—'}</div>
+              <div className="font-semibold text-sm mt-1">{draft.title || '—'}</div>
+            </div>
+
+            <div className="p-5">
+              <div className={`text-xs font-medium ${textMuted}`}>
+                {isRtl ? 'المواصفات الفنية' : 'Technical Specifications'}
+              </div>
+              <div className="text-xs mt-1 whitespace-pre-line">
+                {draft.technicalSpecifications || '—'}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 divide-x dark:divide-white/[0.06] divide-slate-900/[0.06]">
               <div className="p-5">
                 <div className={`text-xs font-medium ${textMuted}`}>{t.quantity}</div>
                 <div className="font-mono-code tabular-nums font-bold text-base mt-1">
-                  {quantity || '0'} {t.units}
+                  {draft.quantity || '0'} {t.units}
                 </div>
               </div>
               <div className="p-5">
                 <div className={`text-xs font-medium ${textMuted}`}>{t.estBudget}</div>
                 <div className="font-mono-code tabular-nums font-bold text-base text-[#E32236] mt-1">
-                  ${Number(budget || 0).toLocaleString()}
+                  ${Number(draft.estimatedBudgetUsd || 0).toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-2">
+              <div>
+                <div className={`text-xs font-medium ${textMuted}`}>
+                  {isRtl ? 'تاريخ التسليم' : 'Target Delivery Date'}
+                </div>
+                <div className="font-semibold text-sm mt-0.5">
+                  {draft.targetDeliveryDate || '—'}
+                </div>
+              </div>
+              <div>
+                <div className={`text-xs font-medium ${textMuted}`}>
+                  {isRtl ? 'المبرر (اختياري)' : 'Business Justification (Optional)'}
+                </div>
+                <div className="text-xs mt-0.5">
+                  {draft.businessJustification || '—'}
                 </div>
               </div>
             </div>
