@@ -12,6 +12,28 @@ import {
 } from '../types/procurement';
 import { API_CONFIG, JWT_STORAGE_KEY, apiRequest } from './apiClient';
 
+export interface RequestChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface RequestChatDraft {
+  title?: string;
+  technicalSpecifications?: string;
+  quantity?: number;
+  estimatedBudgetUsd?: number;
+  targetDeliveryDate?: string;
+  businessJustification?: string;
+}
+
+export interface RequestChatParseResponse {
+  mode: 'collecting' | 'identity' | 'out_of_scope';
+  reply: string;
+  ready_to_submit: boolean;
+  missing_fields: string[];
+  draft: RequestChatDraft;
+}
+
 export const ProcuraApiService = {
   isLive(): boolean {
     return API_CONFIG.USE_LIVE_API;
@@ -142,6 +164,18 @@ export const ProcuraApiService = {
     return apiRequest<PurchaseRequest>('/requests', {
       method: 'POST',
       body: JSON.stringify(payload)
+    });
+  },
+
+  // POST /requests/chat-parse
+  async parseRequestChat(
+    messages: RequestChatMessage[],
+    lang?: 'en' | 'ar'
+  ): Promise<RequestChatParseResponse> {
+    return apiRequest<RequestChatParseResponse>('/requests/chat-parse', {
+      method: 'POST',
+      lang,
+      body: JSON.stringify({ messages, lang })
     });
   },
 
