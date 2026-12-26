@@ -173,4 +173,59 @@ export const ProcuraApiService = {
   // POST /requests/:id/invite
   async inviteSuppliers(requestId: string, supplierIds: string[]): Promise<PurchaseRequest | null> {
     if (!API_CONFIG.USE_LIVE_API) return null;
-    return apiRequest
+    return apiRequest<PurchaseRequest>(`/requests/${requestId}/invite`, {
+      method: 'POST',
+      body: JSON.stringify({ supplierIds })
+    });
+  },
+
+  // GET /quotations (optionally filtered by requestId)
+  async fetchQuotations(requestId?: string): Promise<SupplierOffer[] | null> {
+    if (!API_CONFIG.USE_LIVE_API) return null;
+    const query = requestId ? `?requestId=${encodeURIComponent(requestId)}` : '';
+    return apiRequest<SupplierOffer[]>(`/quotations${query}`);
+  },
+
+  // POST /quotations/upload (Multipart FormData for real PDF upload & AI extraction)
+  async uploadQuotationPdf(
+    requestId: string,
+    supplierId: string,
+    file: File
+  ): Promise<SupplierOffer | null> {
+    if (!API_CONFIG.USE_LIVE_API) return null;
+    const formData = new FormData();
+    formData.append('requestId', requestId);
+    formData.append('supplierId', supplierId);
+    formData.append('file', file);
+    return apiRequest<SupplierOffer>('/quotations/upload', {
+      method: 'POST',
+      body: formData
+    });
+  },
+
+  // POST /quotations/:id/retry-extraction
+  async retryAiExtraction(offerId: string): Promise<SupplierOffer | null> {
+    if (!API_CONFIG.USE_LIVE_API) return null;
+    return apiRequest<SupplierOffer>(`/quotations/${offerId}/retry-extraction`, {
+      method: 'POST'
+    });
+  },
+
+  // PUT /quotations/:id/verify (Save & Approve AI Extraction)
+  async verifyAiExtraction(
+    offerId: string,
+    verifiedFields: VerifyOfferPayload
+  ): Promise<SupplierOffer | null> {
+    if (!API_CONFIG.USE_LIVE_API) return null;
+    return apiRequest<SupplierOffer>(`/quotations/${offerId}/verify`, {
+      method: 'PUT',
+      body: JSON.stringify(verifiedFields)
+    });
+  },
+
+  // GET /audit-logs
+  async fetchAuditLogs(): Promise<AuditLogEntry[] | null> {
+    if (!API_CONFIG.USE_LIVE_API) return null;
+    return apiRequest<AuditLogEntry[]>('/audit-logs');
+  }
+};
