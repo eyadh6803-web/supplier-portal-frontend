@@ -4,8 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Eye,
-  EyeOff,
   Globe,
   Moon,
   RefreshCw,
@@ -72,13 +70,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isRegisterMode, setIsRegisterMode] = useState(false);
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPwd, setShowPwd] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string }>({});
+  const [username, setUsername] = useState('');
+  const [errors, setErrors] = useState<{ name?: string; username?: string }>({});
   const [authError, setAuthError] = useState('');
   const [loading, setLoading] = useState(false);
-  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const usernameInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSelectPortal = useCallback((role: UserRole) => {
     setSelectedRole(role);
@@ -86,7 +82,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setAuthError('');
     setErrors({});
     window.setTimeout(() => {
-      emailInputRef.current?.focus();
+      usernameInputRef.current?.focus();
     }, 260);
   }, []);
 
@@ -100,10 +96,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    const errs: { name?: string; email?: string; password?: string } = {};
+    const cleanUsername = username.trim().toLowerCase();
+    const errs: { name?: string; username?: string } = {};
     if (isRegisterMode && !fullName.trim()) errs.name = t.requiredField;
-    if (!email.trim()) errs.email = t.requiredField;
-    if (!password.trim()) errs.password = t.requiredField;
+    if (!cleanUsername) errs.username = t.requiredField;
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -113,34 +109,39 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setLoading(true);
     try {
       if (isRegisterMode) {
-        const res = await ProcuraApiService.register({
-          name: fullName.trim(),
-          nameAr: fullName.trim(),
-          email: email.trim(),
-          password,
-          role: activeRole,
-          department: currentPortal.deptEn,
-          departmentAr: currentPortal.deptAr
-        });
+        const res = await ProcuraApiService.register(
+          {
+            name: fullName.trim(),
+            nameAr: fullName.trim(),
+            username: cleanUsername,
+            role: activeRole,
+            department: currentPortal.deptEn,
+            departmentAr: currentPortal.deptAr
+          },
+          lang
+        );
         setLoading(false);
         if (res?.user) {
           onAuthenticated(res.user);
         } else {
-          setAuthError(isRtl ? 'تعذر إنشاء الحساب، تأكد من البيانات' : 'Registration failed.');
+          setAuthError(
+            isRtl
+              ? 'تعذر إنشاء الحساب، تأكد من أن اسم المستخدم غير مكرر'
+              : 'Registration failed. Username may already be taken.'
+          );
         }
         return;
       }
 
-      const res = await ProcuraApiService.login(email, password);
+      const res = await ProcuraApiService.login(cleanUsername, lang);
       setLoading(false);
       if (res?.user) {
         onAuthenticated(res.user);
-      } else if (!ProcuraApiService.isLive() && email.includes('@')) {
+      } else if (!ProcuraApiService.isLive()) {
         const profileTemplate =
           DEFAULT_PORTAL_PROFILES.find((u) => u.role === activeRole) ||
           DEFAULT_PORTAL_PROFILES[0];
-        const rawHandle = email.trim().split('@')[0] || profileTemplate.name;
-        const derivedName = rawHandle
+        const derivedName = cleanUsername
           .split(/[._-]+/)
           .filter(Boolean)
           .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
@@ -148,14 +149,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         onAuthenticated({
           ...profileTemplate,
           name: derivedName || profileTemplate.name,
-          email: email.trim()
+          email: `${cleanUsername}@procura.local`
         });
       } else {
-        setAuthError(t.invalidCreds);
+        setAuthError(isRtl ? 'اسم المستخدم غير موجود' : 'Username not found.');
       }
     } catch (err) {
       setLoading(false);
-      setAuthError(err instanceof Error ? err.message : t.invalidCreds);
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : isRtl
+          ? 'تعذر الدخول، تحقق من اسم المستخدم'
+          : 'Unable to continue. Check username.'
+      );
     }
   };
 
@@ -237,7 +244,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     }}
                     className="px-4 py-1.5 rounded-lg bg-[#E32236] hover:bg-[#C81B2D] text-white text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer shadow-sm shadow-[#E32236]/25"
                   >
-                    {t.signIn}
+                    {isRtl ? 'دخول بمستخدم' : 'Continue'}
                   </button>
                 </>
               )}
@@ -293,9 +300,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   portals={PORTALS}
                   selectedRole={selectedRole}
                   onSelectRole={handleSelectPortal}
-                  liveEmail={email}
-                  livePassword={password}
-                  showPwd={showPwd}
+                  liveEmail={username}
+                  livePassword=""
+                  showPwd={false}
                 />
               </div>
             </div>
@@ -307,13 +314,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <div className="max-w-7xl mx-auto px-6 lg:px-10 py-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <span className={textMuted}>© 2026 PROCURA Enterprise Sourcing</span>
             <span className={textMuted}>
-              {isRtl ? 'اضغط على أي بطاقة بوابة لتسجيل الدخول' : 'Click any 3D portal pass to sign in'}
+              {isRtl
+                ? 'اضغط على أي بطاقة بوابة لاختيار المستخدم'
+                : 'Click any 3D portal pass to select user'}
             </span>
           </div>
         </footer>
       </div>
 
-      {/* Slide-Out Sign-In / Register Drawer */}
+      {/* Slide-Out User Selection / Register Drawer */}
       <aside
         className={`fixed top-0 bottom-0 ${
           isRtl ? 'left-0 border-r' : 'right-0 border-l'
@@ -348,7 +357,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </button>
           </div>
 
-          {/* Auth Mode Toggle (Sign In / Register) */}
+          {/* Mode Toggle (Existing User / Register Unique User) */}
           <div className={`grid grid-cols-2 gap-1 p-1 rounded-lg border mb-5 ${drawerSubtle}`}>
             <button
               type="button"
@@ -363,7 +372,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   : textMuted
               }`}
             >
-              {t.signIn}
+              {isRtl ? 'مستخدم حالي' : 'Existing User'}
             </button>
             <button
               type="button"
@@ -378,20 +387,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   : textMuted
               }`}
             >
-              {isRtl ? 'إنشاء حساب' : 'Register'}
+              {isRtl ? 'مستخدم جديد' : 'New User'}
             </button>
           </div>
 
           <div className="mb-5">
             <h2 className="text-2xl font-bold tracking-tight">
-              {isRegisterMode ? (isRtl ? 'إنشاء حساب جديد' : 'Create Account') : t.welcomeBack}
+              {isRegisterMode
+                ? isRtl
+                  ? 'إنشاء مستخدم جديد'
+                  : 'Create Unique User'
+                : isRtl
+                ? 'الدخول باسم المستخدم'
+                : 'Continue with Username'}
             </h2>
             <p className={`text-xs mt-1.5 leading-relaxed ${textMuted}`}>
               {isRegisterMode
                 ? isRtl
-                  ? 'اختر البوابة وسجّل بياناتك للوصول للنظام.'
-                  : 'Select your role portal and enter your details to register.'
-                : t.signInSub}
+                  ? 'اختر اسم مستخدم غير مكرر لحفظ ملفاتك وطلباتك.'
+                  : 'Choose a unique username so your files and records stay protected.'
+                : isRtl
+                ? 'أدخل اسم المستخدم للوصول إلى ملفاتك بدون كلمة مرور.'
+                : 'Enter your username to open your workspace without a password.'}
             </p>
           </div>
 
@@ -443,41 +460,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             )}
 
             <div>
-              <label className="block text-xs font-semibold mb-1.5">{t.email}</label>
+              <label className="block text-xs font-semibold mb-1.5">
+                {isRtl ? 'اسم المستخدم (Username)' : 'Username'}
+              </label>
               <input
-                ref={emailInputRef}
-                type="email"
-                value={email}
-                placeholder={t.emailPlaceholder}
-                onChange={(e) => setEmail(e.target.value)}
+                ref={usernameInputRef}
+                type="text"
+                value={username}
+                placeholder={isRtl ? 'مثال: eyad_supplier' : 'e.g. eyad_supplier'}
+                onChange={(e) => setUsername(e.target.value)}
                 className={`w-full px-3.5 py-2.5 rounded-lg border text-sm outline-none transition focus:border-[#E32236] ${drawerSubtle}`}
               />
-              {errors.email && <p className="text-xs text-[#E32236] mt-1">{errors.email}</p>}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1.5">{t.password}</label>
-              <div className="relative">
-                <input
-                  type={showPwd ? 'text' : 'password'}
-                  value={password}
-                  placeholder={t.passwordPlaceholder}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-lg border text-sm outline-none transition focus:border-[#E32236] ${drawerSubtle}`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPwd(!showPwd)}
-                  className={`absolute top-1/2 -translate-y-1/2 ${
-                    isRtl ? 'left-3' : 'right-3'
-                  } ${textMuted} hover:text-[#E32236] cursor-pointer`}
-                  aria-label="Toggle password visibility"
-                >
-                  {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              {errors.password && (
-                <p className="text-xs text-[#E32236] mt-1">{errors.password}</p>
+              {errors.username && (
+                <p className="text-xs text-[#E32236] mt-1">{errors.username}</p>
               )}
             </div>
 
@@ -492,19 +487,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   <span>
                     {isRegisterMode
                       ? isRtl
-                        ? 'جاري التسجيل...'
-                        : 'Creating Account...'
-                      : t.signingIn}
+                        ? 'جاري إنشاء المستخدم...'
+                        : 'Creating User...'
+                      : isRtl
+                      ? 'جاري الدخول...'
+                      : 'Opening Workspace...'}
                   </span>
                 </>
               ) : isRegisterMode ? (
                 <>
                   <UserPlus className="w-4 h-4" />
-                  <span>{isRtl ? 'إنشاء حساب' : 'Create Account'}</span>
+                  <span>{isRtl ? 'إنشاء مستخدم' : 'Create User'}</span>
                 </>
               ) : (
                 <>
-                  <span>{t.signIn}</span>
+                  <span>{isRtl ? 'دخول' : 'Continue'}</span>
                   {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
                 </>
               )}
@@ -514,8 +511,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
         <div className={`pt-5 border-t ${divider} text-xs ${textMuted}`}>
           {isRtl
-            ? 'جلسة محمية بنظام الصلاحيات المؤسسية.'
-            : 'Protected by enterprise role-based access control.'}
+            ? 'الدخول باسم مستخدم فريد بدون كلمة مرور لحماية ملفات كل حساب.'
+            : 'Unique username workspace without password to protect user files.'}
         </div>
       </aside>
     </div>
