@@ -291,46 +291,28 @@ export const CreateRequestScreen: React.FC<CreateRequestScreenProps> = ({
             </button>
           </div>
 
-          <div className={`px-4 py-3.5 border-t ${divider} flex flex-wrap items-center justify-between gap-3`}>
-            <div className="text-xs">
-              {missingCritical.length > 0 ? (
-                <span className="text-[#E32236] font-medium">
-                  {isRtl
-                    ? `ناقص: ${missingCritical.join('، ')}`
-                    : `Missing: ${missingCritical.join(', ')}`}
-                </span>
+          <div className={`px-4 py-3.5 border-t ${divider} flex flex-wrap items-center justify-end gap-2.5`}>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleCreate('Draft')}
+              className={`px-4 py-2 rounded-lg border text-xs font-semibold transition disabled:opacity-60 cursor-pointer ${bgSubtle} hover:border-[#E32236]/50`}
+            >
+              {t.saveDraft}
+            </button>
+            <button
+              type="button"
+              disabled={submitting || !canSubmit}
+              onClick={() => handleCreate('Submitted')}
+              className="px-5 py-2 rounded-lg bg-[#E32236] hover:bg-[#C81B2D] text-white text-xs font-semibold transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {submitting ? (
+                <RefreshCw className="w-4 h-4 animate-spin" />
               ) : (
-                <span className="text-emerald-500 font-medium">
-                  {isRtl
-                    ? 'كل البيانات الأساسية مكتملة وجاهز للإرسال'
-                    : 'All required details complete — ready to submit'}
-                </span>
+                <Send className="w-3.5 h-3.5" />
               )}
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => handleCreate('Draft')}
-                className={`px-4 py-2 rounded-lg border text-xs font-semibold transition disabled:opacity-60 cursor-pointer ${bgSubtle} hover:border-[#E32236]/50`}
-              >
-                {t.saveDraft}
-              </button>
-              <button
-                type="button"
-                disabled={submitting || !canSubmit}
-                onClick={() => handleCreate('Submitted')}
-                className="px-5 py-2 rounded-lg bg-[#E32236] hover:bg-[#C81B2D] text-white text-xs font-semibold transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
-              >
-                {submitting ? (
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Send className="w-3.5 h-3.5" />
-                )}
-                <span>{t.submitRequest}</span>
-              </button>
-            </div>
+              <span>{t.submitRequest}</span>
+            </button>
           </div>
         </div>
 
